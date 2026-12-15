@@ -20,7 +20,7 @@ class ParkingLotServiceTest {
     void reportsRemainingSpacesForRequestedWindow() {
         ParkingLotRepository lots = mock(ParkingLotRepository.class);
         ReservationRepository reservations = mock(ReservationRepository.class);
-        ParkingLot lot = new ParkingLot("Station Garage", "12 Market Street", "San Francisco",
+        ParkingLot lot = new ParkingLot("Station Garage", "MG Road", "Bengaluru",
                 new BigDecimal("6.50"), 10, 1, 2);
         LocalDateTime startsAt = LocalDateTime.of(2026, 12, 15, 10, 0);
         LocalDateTime endsAt = startsAt.plusHours(2);

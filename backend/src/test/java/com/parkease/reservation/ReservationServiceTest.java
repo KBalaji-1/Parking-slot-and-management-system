@@ -23,7 +23,7 @@ class ReservationServiceTest {
     void createsReservationAndCalculatesProratedPrice() {
         ParkingLotRepository lots = mock(ParkingLotRepository.class);
         ReservationRepository reservations = mock(ReservationRepository.class);
-        ParkingLot lot = new ParkingLot("Station Garage", "12 Market Street", "San Francisco",
+        ParkingLot lot = new ParkingLot("Station Garage", "MG Road", "Bengaluru",
                 new BigDecimal("6.50"), 10, 1, 2);
         LocalDateTime startsAt = LocalDateTime.of(2026, 12, 16, 10, 0);
         CreateReservationRequest request = new CreateReservationRequest(
@@ -45,7 +45,7 @@ class ReservationServiceTest {
     void rejectsReservationWhenAllSpacesAreTaken() {
         ParkingLotRepository lots = mock(ParkingLotRepository.class);
         ReservationRepository reservations = mock(ReservationRepository.class);
-        ParkingLot lot = new ParkingLot("Station Garage", "12 Market Street", "San Francisco",
+        ParkingLot lot = new ParkingLot("Station Garage", "MG Road", "Bengaluru",
                 new BigDecimal("6.50"), 1, 0, 0);
         LocalDateTime startsAt = LocalDateTime.of(2026, 12, 16, 10, 0);
         CreateReservationRequest request = new CreateReservationRequest(

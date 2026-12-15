@@ -28,7 +28,16 @@ type Reservation = {
 
 type BookingTab = "ACTIVE" | "COMPLETED" | "CANCELLED";
 
-const sampleDirectionsOrigin = "Union Square, San Francisco";
+const directionsOrigins: Record<string, string> = {
+  Bengaluru: "Vidhana Soudha, Bengaluru",
+  Delhi: "India Gate, New Delhi",
+  Mumbai: "Chhatrapati Shivaji Maharaj Terminus, Mumbai",
+  Chennai: "Chennai Central, Chennai",
+  Hyderabad: "Charminar, Hyderabad",
+  Kolkata: "Victoria Memorial, Kolkata",
+  Jaipur: "Hawa Mahal, Jaipur",
+  Lucknow: "Bara Imambara, Lucknow",
+};
 const inrFormatter = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency: "INR",
@@ -49,11 +58,15 @@ function estimatePrice(hourlyRate: number, startsAt: string, endsAt: string) {
 function directionsUrl(lot: Pick<ParkingLot, "address" | "city">) {
   const query = new URLSearchParams({
     api: "1",
-    origin: sampleDirectionsOrigin,
+    origin: directionsOrigins[lot.city] ?? `${lot.city}, India`,
     destination: `${lot.address}, ${lot.city}`,
     travelmode: "driving",
   });
   return `https://www.google.com/maps/dir/?${query}`;
+}
+
+function directionsOrigin(city: string) {
+  return directionsOrigins[city] ?? `${city}, India`;
 }
 
 function formatBookingDateTime(value: string) {
@@ -290,7 +303,7 @@ function App() {
             </div>
             {reservation.status !== "CANCELLED" && reservedLot && (
               <a className="maps-button" href={directionsUrl(reservedLot)} target="_blank" rel="noreferrer">
-                Directions from Union Square <ExternalLink size={14} />
+                Directions from {directionsOrigin(reservedLot.city)} <ExternalLink size={14} />
               </a>
             )}
             {reservation.status === "ACTIVE" && <button className="text-button" onClick={cancelReservation}>Cancel booking</button>}
@@ -392,7 +405,7 @@ function App() {
                         href={directionsUrl({ address: booking.parkingLotAddress, city: booking.parkingLotCity })}
                         target="_blank"
                         rel="noreferrer"
-                      >Directions from Union Square <ExternalLink size={13} /></a>
+                      >Directions from {directionsOrigin(booking.parkingLotCity)} <ExternalLink size={13} /></a>
                     </div>
                   </article>
                 ))}
@@ -422,7 +435,7 @@ function App() {
                     {lot.availableSpaces === 0 ? "Full" : `${lot.availableSpaces} spots`}
                   </span></div>
                   <a className="lot-address" href={directionsUrl(lot)} target="_blank" rel="noreferrer">
-                    <MapPin size={14} />{lot.address}, {lot.city}<span className="map-label">Directions from Union Square</span>
+                    <MapPin size={14} />{lot.address}, {lot.city}<span className="map-label">Directions from {directionsOrigin(lot.city)}</span>
                   </a>
                   <div className="amenities">
                     <span><CarFront size={14} /> {lot.totalSpaces} spaces</span>

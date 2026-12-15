@@ -83,4 +83,15 @@ public class ParkingLot {
     public int getEvChargingSpaces() {
         return evChargingSpaces;
     }
+
+    public void updateDetails(String name, String address, String city, BigDecimal hourlyRate,
+                              int totalSpaces, int accessibleSpaces, int evChargingSpaces) {
+        this.name = name;
+        this.address = address;
+        this.city = city;
+        this.hourlyRate = hourlyRate;
+        this.totalSpaces = totalSpaces;
+        this.accessibleSpaces = accessibleSpaces;
+        this.evChargingSpaces = evChargingSpaces;
+    }
 }
