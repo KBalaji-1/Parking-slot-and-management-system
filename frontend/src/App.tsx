@@ -295,7 +295,7 @@ function App() {
             </div>
             {reservation.status !== "CANCELLED" && reservedLot && (
               <a className="maps-button" href={directionsUrl(reservedLot)} target="_blank" rel="noreferrer">
-                From Union Square <ExternalLink size={14} />
+                Directions from Union Square <ExternalLink size={14} />
               </a>
             )}
             {reservation.status === "ACTIVE" && <button className="text-button" onClick={cancelReservation}>Cancel booking</button>}
@@ -315,7 +315,7 @@ function App() {
                 <span>Amount</span><strong>{formatInr(reservation.totalAmount)}</strong>
               </div>
               <a className="search-button success-directions" href={directionsUrl(reservedLot)} target="_blank" rel="noreferrer">
-                Open route from Union Square <ExternalLink size={15} />
+                Open Google Maps directions <ExternalLink size={15} />
               </a>
               <button className="search-button success-bookings" onClick={() => {
                 setSuccessOpen(false);
@@ -397,7 +397,7 @@ function App() {
                         href={directionsUrl({ address: booking.parkingLotAddress, city: booking.parkingLotCity })}
                         target="_blank"
                         rel="noreferrer"
-                      >Route from Union Square <ExternalLink size={13} /></a>
+                      >Directions from Union Square <ExternalLink size={13} /></a>
                     </div>
                   </article>
                 ))}
@@ -427,7 +427,7 @@ function App() {
                     {lot.availableSpaces === 0 ? "Full" : `${lot.availableSpaces} spots`}
                   </span></div>
                   <a className="lot-address" href={directionsUrl(lot)} target="_blank" rel="noreferrer">
-                    <MapPin size={14} />{lot.address}, {lot.city}<span className="map-label">From Union Square</span>
+                    <MapPin size={14} />{lot.address}, {lot.city}<span className="map-label">Directions from Union Square</span>
                   </a>
                   <div className="amenities">
                     <span><CarFront size={14} /> {lot.totalSpaces} spaces</span>

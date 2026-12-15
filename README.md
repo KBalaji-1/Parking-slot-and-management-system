@@ -114,3 +114,7 @@ README.md    Setup, workflow, stack, features, and API notes
 - Add integration tests, database migrations, and production deployment configuration.
 
 The payment QR and success action are local-only simulations, not a production payment integration. Booking lookup uses a vehicle plate rather than account authentication; add secure user accounts before production. This repository is an initial working foundation, not a production-ready parking or payment platform.
+
+## Open the local website
+
+After starting the API and frontend using the commands under **Run locally**, click [Open ParkEase](http://127.0.0.1:5173/). This address works only on this computer while both servers are running; start them again whenever you want to use the site.
