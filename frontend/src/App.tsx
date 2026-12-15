@@ -28,16 +28,6 @@ type Reservation = {
 
 type BookingTab = "ACTIVE" | "COMPLETED" | "CANCELLED";
 
-const directionsOrigins: Record<string, string> = {
-  Bengaluru: "Vidhana Soudha, Bengaluru",
-  Delhi: "India Gate, New Delhi",
-  Mumbai: "Chhatrapati Shivaji Maharaj Terminus, Mumbai",
-  Chennai: "Chennai Central, Chennai",
-  Hyderabad: "Charminar, Hyderabad",
-  Kolkata: "Victoria Memorial, Kolkata",
-  Jaipur: "Hawa Mahal, Jaipur",
-  Lucknow: "Bara Imambara, Lucknow",
-};
 const inrFormatter = new Intl.NumberFormat("en-IN", {
   style: "currency",
   currency: "INR",
@@ -55,18 +45,27 @@ function estimatePrice(hourlyRate: number, startsAt: string, endsAt: string) {
   return Math.max(0.01, Math.round(hourlyRate * durationSeconds / 3600 * 100) / 100);
 }
 
-function directionsUrl(lot: Pick<ParkingLot, "address" | "city">) {
+function directionsUrl(lot: Pick<ParkingLot, "address" | "city">, origin?: string) {
   const query = new URLSearchParams({
     api: "1",
-    origin: directionsOrigins[lot.city] ?? `${lot.city}, India`,
     destination: `${lot.address}, ${lot.city}`,
     travelmode: "driving",
   });
+  if (origin) query.set("origin", origin);
   return `https://www.google.com/maps/dir/?${query}`;
 }
 
-function directionsOrigin(city: string) {
-  return directionsOrigins[city] ?? `${city}, India`;
+function geolocationErrorMessage(error: GeolocationPositionError) {
+  switch (error.code) {
+    case GeolocationPositionError.PERMISSION_DENIED:
+      return "Location access was denied. Allow it in your browser settings, then try directions again.";
+    case GeolocationPositionError.POSITION_UNAVAILABLE:
+      return "Your current location is unavailable. Check your device's location settings and try again.";
+    case GeolocationPositionError.TIMEOUT:
+      return "Getting your current location timed out. Check your location settings and try again.";
+    default:
+      return "Couldn't get your current location. Check your browser's location settings and try again.";
+  }
 }
 
 function formatBookingDateTime(value: string) {
@@ -100,6 +99,7 @@ function App() {
   const [paymentReference, setPaymentReference] = useState("");
   const [paymentSubmitting, setPaymentSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [directionsError, setDirectionsError] = useState("");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -133,6 +133,41 @@ function App() {
     () => myBookings.filter((booking) => booking.status === bookingTab),
     [bookingTab, myBookings],
   );
+
+  function openDirections(
+    lot: Pick<ParkingLot, "address" | "city">,
+    event: React.MouseEvent<HTMLAnchorElement>,
+  ) {
+    event.preventDefault();
+    setDirectionsError("");
+    if (!navigator.geolocation) {
+      setDirectionsError("Your browser doesn't support location access, so directions from your current location aren't available.");
+      return;
+    }
+
+    const mapWindow = window.open("about:blank", "_blank");
+    if (!mapWindow) {
+      setDirectionsError("Allow pop-ups for this site to open Google Maps directions.");
+      return;
+    }
+    mapWindow.opener = null;
+    mapWindow.document.title = "Getting your location";
+    mapWindow.document.body.textContent = "Getting your current location...";
+
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        if (mapWindow.closed) return;
+        mapWindow.location.replace(
+          directionsUrl(lot, `${coords.latitude},${coords.longitude}`),
+        );
+      },
+      (cause) => {
+        mapWindow.close();
+        setDirectionsError(geolocationErrorMessage(cause));
+      },
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
+    );
+  }
 
   function submitReservation(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -295,6 +330,7 @@ function App() {
         </section>
 
         {error && <div className="notice error-notice" role="alert">{error}</div>}
+        {directionsError && <div className="notice error-notice" role="alert">{directionsError}</div>}
         {reservation && (
           <div className={`notice reservation-notice ${reservation.status === "CANCELLED" ? "cancelled" : ""}`} role="status">
             <Check size={20} />
@@ -302,8 +338,9 @@ function App() {
               <span>{reservation.status === "CANCELLED" ? "Your space is available again." : `${reservation.parkingLotName} · ${reservation.vehiclePlate} · ${formatInr(reservation.totalAmount)}`}</span>
             </div>
             {reservation.status !== "CANCELLED" && reservedLot && (
-              <a className="maps-button" href={directionsUrl(reservedLot)} target="_blank" rel="noreferrer">
-                Directions from {directionsOrigin(reservedLot.city)} <ExternalLink size={14} />
+              <a className="maps-button" href={directionsUrl(reservedLot)} target="_blank" rel="noreferrer"
+                onClick={(event) => openDirections(reservedLot, event)}>
+                Directions from your current location <ExternalLink size={14} />
               </a>
             )}
             {reservation.status === "ACTIVE" && <button className="text-button" onClick={cancelReservation}>Cancel booking</button>}
@@ -322,8 +359,10 @@ function App() {
                 <span>Vehicle</span><strong>{reservation.vehiclePlate}</strong>
                 <span>Amount</span><strong>{formatInr(reservation.totalAmount)}</strong>
               </div>
-              <a className="search-button success-directions" href={directionsUrl(reservedLot)} target="_blank" rel="noreferrer">
-                Open Google Maps directions <ExternalLink size={15} />
+              {directionsError && <p className="payment-error" role="alert">{directionsError}</p>}
+              <a className="search-button success-directions" href={directionsUrl(reservedLot)} target="_blank" rel="noreferrer"
+                onClick={(event) => openDirections(reservedLot, event)}>
+                Directions from your current location <ExternalLink size={15} />
               </a>
               <button className="search-button success-bookings" onClick={() => {
                 setSuccessOpen(false);
@@ -366,6 +405,7 @@ function App() {
                 </div>
               </form>
               <p className="booking-privacy-note">Demo lookup uses a vehicle plate; add user accounts and authentication before production.</p>
+              {directionsError && <p className="bookings-error" role="alert">{directionsError}</p>}
               {bookingsError && <p className="bookings-error" role="alert">{bookingsError}</p>}
               <div className="booking-tabs" role="tablist" aria-label="Booking status">
                 {([
@@ -405,7 +445,9 @@ function App() {
                         href={directionsUrl({ address: booking.parkingLotAddress, city: booking.parkingLotCity })}
                         target="_blank"
                         rel="noreferrer"
-                      >Directions from {directionsOrigin(booking.parkingLotCity)} <ExternalLink size={13} /></a>
+                        onClick={(event) => openDirections(
+                          { address: booking.parkingLotAddress, city: booking.parkingLotCity }, event)}
+                      >Directions from your current location <ExternalLink size={13} /></a>
                     </div>
                   </article>
                 ))}
@@ -434,8 +476,9 @@ function App() {
                   <div className="lot-title-row"><h3>{lot.name}</h3><span className={`availability ${lot.availableSpaces === 0 ? "full" : ""}`}>
                     {lot.availableSpaces === 0 ? "Full" : `${lot.availableSpaces} spots`}
                   </span></div>
-                  <a className="lot-address" href={directionsUrl(lot)} target="_blank" rel="noreferrer">
-                    <MapPin size={14} />{lot.address}, {lot.city}<span className="map-label">Directions from {directionsOrigin(lot.city)}</span>
+                  <a className="lot-address" href={directionsUrl(lot)} target="_blank" rel="noreferrer"
+                    onClick={(event) => openDirections(lot, event)}>
+                    <MapPin size={14} />{lot.address}, {lot.city}<span className="map-label">Directions from your current location</span>
                   </a>
                   <div className="amenities">
                     <span><CarFront size={14} /> {lot.totalSpaces} spaces</span>

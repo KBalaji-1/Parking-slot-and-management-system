@@ -21,7 +21,7 @@ ParkEase is a full-stack parking discovery and reservation starter project. Driv
 - Prevent overbooking by serializing reservations for each facility and checking overlapping active bookings.
 - Cancel a reservation to release its space.
 - Calculate the booking price from the selected duration and hourly rate.
-- Open Google Maps driving directions from a landmark in the facility's Indian city to the selected or booked parking facility.
+- Open Google Maps driving directions from the browser's current location to the selected or booked parking facility.
 - Use a mock payment step with a scannable demo QR and simulated success; it does not process payments.
 - View ongoing, completed, and cancelled bookings by searching with the vehicle plate.
 - Seed sample parking facilities automatically on first startup.
@@ -33,7 +33,7 @@ ParkEase is a full-stack parking discovery and reservation starter project. Driv
 2. The Spring Boot API counts active reservations that overlap that range and returns each facility's remaining spaces.
 3. The driver enters their name and vehicle plate, then continues to the demo checkout. The QR contains only a ParkEase demo reference; it is not a UPI QR and cannot transfer money.
 4. Choosing **Simulate payment success** asks the API to lock the facility, check availability again, calculate the INR amount, and save the reservation. The lock and second availability check prevent simultaneous requests from overbooking a facility.
-5. After payment simulation succeeds, a completion dialog shows the reservation and directions from a landmark in that city. The **My bookings** view looks up reservations by vehicle plate and separates ongoing, completed, and cancelled bookings. A reservation is considered completed after its end time.
+5. After payment simulation succeeds, a completion dialog shows the reservation and offers directions from the browser's current location. The browser asks for location permission when directions are opened, and the coordinates are passed to Google Maps. The **My bookings** view looks up reservations by vehicle plate and separates ongoing, completed, and cancelled bookings. A reservation is considered completed after its end time.
 6. A cancellation changes the reservation status and makes that capacity available to later searches.
 7. Spring Data JPA stores facilities and reservations in H2 locally. The sample dataset includes Bengaluru, Delhi, Mumbai, Chennai, Hyderabad, Kolkata, Jaipur, and Lucknow. Existing sample parking entries are updated to Indian cities on startup. Set datasource environment variables to use PostgreSQL instead.
 
