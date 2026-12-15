@@ -17,12 +17,16 @@ type ParkingLot = {
 type Reservation = {
   reservationId: number;
   parkingLotName: string;
+  parkingLotAddress: string;
+  parkingLotCity: string;
   vehiclePlate: string;
   startsAt: string;
   endsAt: string;
   totalAmount: number;
-  status: "ACTIVE" | "CANCELLED";
+  status: "ACTIVE" | "COMPLETED" | "CANCELLED";
 };
+
+type BookingTab = "ACTIVE" | "COMPLETED" | "CANCELLED";
 
 const isLocalhost = ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
 const inrFormatter = new Intl.NumberFormat("en-IN", {
@@ -42,13 +46,17 @@ function estimatePrice(hourlyRate: number, startsAt: string, endsAt: string) {
   return Math.max(0.01, Math.round(hourlyRate * durationSeconds / 3600 * 100) / 100);
 }
 
-function directionsUrl(lot: ParkingLot) {
+function directionsUrl(lot: Pick<ParkingLot, "address" | "city">) {
   const query = new URLSearchParams({
     api: "1",
     destination: `${lot.address}, ${lot.city}`,
     travelmode: "driving",
   });
   return `https://www.google.com/maps/dir/?${query}`;
+}
+
+function formatBookingDateTime(value: string) {
+  return new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 }
 
 function localDateTime(value: Date) {
@@ -67,6 +75,13 @@ function App() {
   const [vehiclePlate, setVehiclePlate] = useState("");
   const [reservation, setReservation] = useState<Reservation | null>(null);
   const [reservedLot, setReservedLot] = useState<ParkingLot | null>(null);
+  const [successOpen, setSuccessOpen] = useState(false);
+  const [bookingsOpen, setBookingsOpen] = useState(false);
+  const [bookingSearchPlate, setBookingSearchPlate] = useState("");
+  const [myBookings, setMyBookings] = useState<Reservation[]>([]);
+  const [bookingTab, setBookingTab] = useState<BookingTab>("ACTIVE");
+  const [bookingsLoading, setBookingsLoading] = useState(false);
+  const [bookingsError, setBookingsError] = useState("");
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [paymentReference, setPaymentReference] = useState("");
   const [paymentSubmitting, setPaymentSubmitting] = useState(false);
@@ -99,6 +114,11 @@ function App() {
     const term = city.trim().toLowerCase();
     return lots.filter((lot) => `${lot.name} ${lot.city} ${lot.address}`.toLowerCase().includes(term));
   }, [city, lots]);
+
+  const visibleBookings = useMemo(
+    () => myBookings.filter((booking) => booking.status === bookingTab),
+    [bookingTab, myBookings],
+  );
 
   function submitReservation(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -138,8 +158,16 @@ function App() {
         const body = await response.json().catch(() => null) as { message?: string } | null;
         throw new Error(body?.message ?? "Reservation could not be completed. Please try again.");
       }
-      setReservation(await response.json() as Reservation);
+      const completedReservation = await response.json() as Reservation;
+      setReservation(completedReservation);
       setReservedLot(selectedLot);
+      setSuccessOpen(true);
+      setBookingSearchPlate(completedReservation.vehiclePlate);
+      setMyBookings((current) => [
+        completedReservation,
+        ...current.filter((booking) => booking.reservationId !== completedReservation.reservationId),
+      ]);
+      setBookingTab(completedReservation.status === "COMPLETED" ? "COMPLETED" : "ACTIVE");
       setSelectedLot(null);
       setPaymentOpen(false);
       setCustomerName("");
@@ -160,13 +188,41 @@ function App() {
     try {
       const response = await fetch(`/api/reservations/${reservation.reservationId}/cancel`, { method: "POST" });
       if (!response.ok) throw new Error("Could not cancel this reservation.");
-      setReservation(await response.json() as Reservation);
+      const cancelledReservation = await response.json() as Reservation;
+      setReservation(cancelledReservation);
+      setMyBookings((current) => current.map((booking) =>
+        booking.reservationId === cancelledReservation.reservationId ? cancelledReservation : booking));
       const query = new URLSearchParams({ startsAt, endsAt });
       const refreshed = await fetch(`/api/parking-lots?${query}`);
       if (refreshed.ok) setLots(await refreshed.json() as ParkingLot[]);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Something went wrong. Please try again.");
     }
+  }
+
+  async function loadMyBookings(plate: string) {
+    if (!plate.trim()) {
+      setBookingsError("Enter the vehicle plate used for the booking.");
+      return;
+    }
+    setBookingsLoading(true);
+    setBookingsError("");
+    try {
+      const query = new URLSearchParams({ vehiclePlate: plate.trim() });
+      const response = await fetch(`/api/reservations?${query}`);
+      if (!response.ok) throw new Error("Could not load bookings. Please check the vehicle plate and try again.");
+      setMyBookings(await response.json() as Reservation[]);
+      setBookingSearchPlate(plate.trim().toUpperCase());
+    } catch (cause) {
+      setBookingsError(cause instanceof Error ? cause.message : "Something went wrong. Please try again.");
+    } finally {
+      setBookingsLoading(false);
+    }
+  }
+
+  function openMyBookings() {
+    setBookingsOpen(true);
+    if (bookingSearchPlate) void loadMyBookings(bookingSearchPlate);
   }
 
   return (
@@ -180,7 +236,7 @@ function App() {
           <a className="nav-active" href="#parking">Find parking</a>
           <a href="#how-it-works">How it works</a>
         </nav>
-        <a className="operator-link" href="#parking">For parking operators <ArrowRight size={15} /></a>
+        <button className="my-bookings-trigger" onClick={openMyBookings}>My bookings <ArrowRight size={15} /></button>
       </header>
 
       <main>
@@ -232,15 +288,119 @@ function App() {
         {reservation && (
           <div className={`notice reservation-notice ${reservation.status === "CANCELLED" ? "cancelled" : ""}`} role="status">
             <Check size={20} />
-            <div><b>{reservation.status === "CANCELLED" ? "Reservation cancelled" : "You're all set!"}</b>
+            <div><b>{reservation.status === "CANCELLED" ? "Reservation cancelled" : reservation.status === "COMPLETED" ? "Parking completed" : "You're all set!"}</b>
               <span>{reservation.status === "CANCELLED" ? "Your space is available again." : `${reservation.parkingLotName} · ${reservation.vehiclePlate} · ${formatInr(reservation.totalAmount)}`}</span>
             </div>
-            {reservation.status === "ACTIVE" && reservedLot && (
+            {reservation.status !== "CANCELLED" && reservedLot && (
               <a className="maps-button" href={directionsUrl(reservedLot)} target="_blank" rel="noreferrer">
                 Directions <ExternalLink size={14} />
               </a>
             )}
             {reservation.status === "ACTIVE" && <button className="text-button" onClick={cancelReservation}>Cancel booking</button>}
+          </div>
+        )}
+
+        {successOpen && reservation && reservedLot && (
+          <div className="success-overlay">
+            <section className="success-modal" role="dialog" aria-modal="true" aria-labelledby="success-title">
+              <span className="success-mark"><Check size={26} /></span>
+              <div className="eyebrow section-eyebrow">PAYMENT COMPLETE</div>
+              <h2 id="success-title">{reservation.status === "COMPLETED" ? "Parking completed" : "Booking confirmed!"}</h2>
+              <p className="success-copy">Your demo payment was successful. No real money was charged.</p>
+              <div className="success-summary">
+                <span>Parking location</span><strong>{reservation.parkingLotName}</strong>
+                <span>Vehicle</span><strong>{reservation.vehiclePlate}</strong>
+                <span>Amount</span><strong>{formatInr(reservation.totalAmount)}</strong>
+              </div>
+              <a className="search-button success-directions" href={directionsUrl(reservedLot)} target="_blank" rel="noreferrer">
+                Open parking directions <ExternalLink size={15} />
+              </a>
+              <button className="search-button success-bookings" onClick={() => {
+                setSuccessOpen(false);
+                setBookingsOpen(true);
+                void loadMyBookings(reservation.vehiclePlate);
+              }}>Check my bookings <ArrowRight size={15} /></button>
+              <button className="text-button success-done" onClick={() => setSuccessOpen(false)}>Done</button>
+            </section>
+          </div>
+        )}
+
+        {bookingsOpen && (
+          <div className="bookings-overlay">
+            <section className="bookings-modal" role="dialog" aria-modal="true" aria-labelledby="bookings-title">
+              <div className="bookings-heading">
+                <div>
+                  <div className="eyebrow section-eyebrow">YOUR PARKING</div>
+                  <h2 id="bookings-title">My bookings</h2>
+                  <p>Look up bookings with the vehicle plate used when reserving.</p>
+                </div>
+                <button className="close-button" aria-label="Close my bookings" onClick={() => setBookingsOpen(false)}>×</button>
+              </div>
+              <form className="bookings-search-form" onSubmit={(event) => {
+                event.preventDefault();
+                void loadMyBookings(bookingSearchPlate);
+              }}>
+                <label htmlFor="booking-plate">Vehicle plate</label>
+                <div>
+                  <input
+                    id="booking-plate"
+                    maxLength={20}
+                    value={bookingSearchPlate}
+                    onChange={(event) => setBookingSearchPlate(event.target.value)}
+                    placeholder="e.g. ABC-123"
+                    required
+                  />
+                  <button className="search-button" type="submit" disabled={bookingsLoading}>
+                    {bookingsLoading ? "Checking..." : "Find bookings"}
+                  </button>
+                </div>
+              </form>
+              <p className="booking-privacy-note">Demo lookup uses a vehicle plate; add user accounts and authentication before production.</p>
+              {bookingsError && <p className="bookings-error" role="alert">{bookingsError}</p>}
+              <div className="booking-tabs" role="tablist" aria-label="Booking status">
+                {([
+                  ["ACTIVE", "Ongoing"],
+                  ["COMPLETED", "Completed"],
+                  ["CANCELLED", "Cancelled"],
+                ] as const).map(([status, label]) => (
+                  <button
+                    className={bookingTab === status ? "booking-tab selected" : "booking-tab"}
+                    key={status}
+                    role="tab"
+                    aria-selected={bookingTab === status}
+                    onClick={() => setBookingTab(status)}
+                  >{label} <span>{myBookings.filter((booking) => booking.status === status).length}</span></button>
+                ))}
+              </div>
+              <div className="booking-list" aria-live="polite">
+                {bookingsLoading && <p className="booking-empty">Loading your bookings...</p>}
+                {!bookingsLoading && !bookingsError && visibleBookings.length === 0 && (
+                  <p className="booking-empty">No {bookingTab.toLowerCase()} bookings found for this plate.</p>
+                )}
+                {!bookingsLoading && visibleBookings.map((booking) => (
+                  <article className="booking-item" key={booking.reservationId}>
+                    <div className="booking-item-heading">
+                      <div><h3>{booking.parkingLotName}</h3><span>{booking.vehiclePlate}</span></div>
+                      <span className={`booking-status ${booking.status.toLowerCase()}`}>
+                        {booking.status === "ACTIVE" ? "Ongoing" : booking.status.toLowerCase()}
+                      </span>
+                    </div>
+                    <div className="booking-times">
+                      <span><b>Arrival</b>{formatBookingDateTime(booking.startsAt)}</span>
+                      <span><b>Leaving</b>{formatBookingDateTime(booking.endsAt)}</span>
+                    </div>
+                    <div className="booking-item-footer">
+                      <strong>{formatInr(booking.totalAmount)}</strong>
+                      <a
+                        href={directionsUrl({ address: booking.parkingLotAddress, city: booking.parkingLotCity })}
+                        target="_blank"
+                        rel="noreferrer"
+                      >Directions <ExternalLink size={13} /></a>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
           </div>
         )}
 

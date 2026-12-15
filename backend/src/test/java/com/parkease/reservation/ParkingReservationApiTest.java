@@ -12,6 +12,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -67,6 +68,45 @@ class ParkingReservationApiTest {
                 time);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+    }
+
+    @Test
+    void bookingLookupSeparatesCompletedAndOngoingReservations() {
+        LocalDateTime now = LocalDateTime.now().withNano(0);
+        createReservation("LOOKUP-123", now.minusHours(3), now.minusHours(2));
+        createReservation("lookup-123", now.plusHours(1), now.plusHours(2));
+
+        ResponseEntity<ReservationResponse[]> response = restTemplate.getForEntity(
+                "/api/reservations?vehiclePlate={vehiclePlate}",
+                ReservationResponse[].class,
+                "LOOKUP-123");
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertTrue(Arrays.stream(response.getBody())
+                .anyMatch(reservation -> reservation.status() == ReservationStatus.COMPLETED));
+        assertTrue(Arrays.stream(response.getBody())
+                .anyMatch(reservation -> reservation.status() == ReservationStatus.ACTIVE));
+        assertTrue(Arrays.stream(response.getBody())
+                .allMatch(reservation -> !reservation.parkingLotAddress().isBlank()));
+        ReservationResponse completed = Arrays.stream(response.getBody())
+                .filter(reservation -> reservation.status() == ReservationStatus.COMPLETED)
+                .findFirst()
+                .orElseThrow();
+        ResponseEntity<String> cancellation = restTemplate.postForEntity(
+                "/api/reservations/{id}/cancel", null, String.class, completed.reservationId());
+        assertEquals(HttpStatus.CONFLICT, cancellation.getStatusCode());
+    }
+
+    private ReservationResponse createReservation(
+            String vehiclePlate, LocalDateTime startsAt, LocalDateTime endsAt) {
+        CreateReservationRequest request = new CreateReservationRequest(
+                1L, "Alex", vehiclePlate, startsAt, endsAt);
+        ResponseEntity<ReservationResponse> response = restTemplate.postForEntity(
+                "/api/reservations", request, ReservationResponse.class);
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
+        return response.getBody();
     }
 
     private ParkingLotResponse[] getLots(LocalDateTime startsAt, LocalDateTime endsAt) {

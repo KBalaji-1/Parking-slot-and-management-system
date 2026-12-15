@@ -10,6 +10,8 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
 public class ReservationService {
@@ -52,6 +54,17 @@ public class ReservationService {
         return toResponse(reservation);
     }
 
+    @Transactional(readOnly = true)
+    public List<ReservationResponse> findByVehiclePlate(String vehiclePlate) {
+        if (vehiclePlate == null || vehiclePlate.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a vehicle plate to find bookings.");
+        }
+        return reservationRepository.findAllByVehiclePlateIgnoreCaseOrderByStartsAtDesc(vehiclePlate.trim())
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
     @Transactional
     public ReservationResponse cancel(Long reservationId) {
         Reservation reservation = reservationRepository.findById(reservationId)
@@ -64,18 +77,28 @@ public class ReservationService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "This reservation has already been cancelled.");
         }
+        if (!reservation.getEndsAt().isAfter(LocalDateTime.now())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Completed reservations cannot be cancelled.");
+        }
         reservation.cancel();
         return toResponse(reservation);
     }
 
     private ReservationResponse toResponse(Reservation reservation) {
+        ReservationStatus status = reservation.getStatus();
+        if (status == ReservationStatus.ACTIVE && !reservation.getEndsAt().isAfter(LocalDateTime.now())) {
+            status = ReservationStatus.COMPLETED;
+        }
         return new ReservationResponse(
                 reservation.getId(),
                 reservation.getParkingLot().getName(),
+                reservation.getParkingLot().getAddress(),
+                reservation.getParkingLot().getCity(),
                 reservation.getVehiclePlate(),
                 reservation.getStartsAt(),
                 reservation.getEndsAt(),
                 reservation.getTotalAmount(),
-                reservation.getStatus());
+                status);
     }
 }
