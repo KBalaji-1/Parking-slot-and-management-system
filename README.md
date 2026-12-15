@@ -1,0 +1,110 @@
+# ParkEase - Parking Slot Management
+
+ParkEase is a full-stack parking discovery and reservation starter project. Drivers can search parking facilities, check availability for a time window, and reserve a space. Operators can build on the backend to manage facilities, pricing, and reservations.
+
+## Technology stack
+
+| Area | Technology |
+| --- | --- |
+| Backend | Java 21, Spring Boot 3, Spring Web, Spring Data JPA, Jakarta Validation |
+| Frontend | React, TypeScript, Vite |
+| Local database | H2 (file-backed, created automatically) |
+| Deployment database | PostgreSQL |
+| API style | JSON over REST |
+
+## Features in this starter
+
+- Search parking by city or facility name.
+- Set a start and end time and see availability for that time window.
+- See facility address, hourly price, accessible spaces, and EV charging spaces.
+- Reserve a space with a name and vehicle plate.
+- Prevent overbooking by serializing reservations for each facility and checking overlapping active bookings.
+- Cancel a reservation to release its space.
+- Calculate the booking price from the selected duration and hourly rate.
+- Seed sample parking facilities automatically on first startup.
+- Responsive driver-facing website with booking confirmation and error states.
+
+## How it works
+
+1. The React website requests available facilities from `GET /api/parking-lots` for the chosen time range.
+2. The Spring Boot API counts active reservations that overlap that range and returns each facility's remaining spaces.
+3. When a driver reserves a space, the API locks the facility record, checks availability again, calculates the price, and saves the reservation. The lock and second availability check prevent simultaneous requests from overbooking a facility.
+4. A cancellation changes the reservation status and makes that capacity available to later searches.
+5. Spring Data JPA stores facilities and reservations in H2 locally. Set datasource environment variables to use PostgreSQL instead.
+
+## Run locally
+
+Requirements: Java 21+, Maven 3.9+, Node.js 20.19+ (or 22.12+), and npm.
+
+### 1. Start the API
+
+```powershell
+cd backend
+mvn spring-boot:run
+```
+
+The API starts at `http://localhost:8080`.
+
+### 2. Start the website
+
+In a second terminal:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open the URL printed by Vite (normally `http://localhost:5173`). Vite proxies `/api` requests to the Spring Boot API.
+
+## Use PostgreSQL
+
+The default profile uses a local H2 file so the project works without installing a database server. To use PostgreSQL, create a database and set:
+
+```powershell
+$env:SPRING_DATASOURCE_URL = "jdbc:postgresql://localhost:5432/parkease"
+$env:SPRING_DATASOURCE_USERNAME = "postgres"
+$env:SPRING_DATASOURCE_PASSWORD = "your-local-password"
+```
+
+Then start the API as above. The PostgreSQL driver is included in the backend dependencies. Do not commit real credentials; use environment variables or a secrets manager.
+
+## API overview
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/parking-lots?startsAt=...&endsAt=...` | List facilities and availability for a time window |
+| `POST` | `/api/reservations` | Create a reservation |
+| `POST` | `/api/reservations/{id}/cancel` | Cancel a reservation |
+
+Reservation request example:
+
+```json
+{
+  "parkingLotId": 1,
+  "customerName": "Alex",
+  "vehiclePlate": "ABC-123",
+  "startsAt": "2026-12-15T10:00:00",
+  "endsAt": "2026-12-15T12:00:00"
+}
+```
+
+Times are local date-times without a timezone in this starter; a production booking system should define its timezone policy explicitly.
+
+## Project layout
+
+```text
+backend/     Spring Boot API, domain model, persistence, and sample data
+frontend/    React + TypeScript driver website
+README.md    Setup, workflow, stack, features, and API notes
+```
+
+## Next steps
+
+- Add accounts, operator authentication, and role-based access.
+- Build operator tools for facilities, individual spaces, and pricing schedules.
+- Add payment-provider integration and receipts.
+- Add booking history, waitlists, notifications, and operator analytics.
+- Add integration tests, database migrations, and production deployment configuration.
+
+This repository is an initial working foundation, not a production-ready parking or payment platform.
