@@ -117,4 +117,6 @@ The payment QR and success action are local-only simulations, not a production p
 
 ## Open the local website
 
-After starting the API and frontend using the commands under **Run locally**, click [Open ParkEase](http://127.0.0.1:5173/). This address works only on this computer while both servers are running; start them again whenever you want to use the site.
+After cloning the repository, install the frontend dependencies and start both the API and frontend using the commands under **Run locally**. Then click [Open ParkEase](http://127.0.0.1:5173/).
+
+`127.0.0.1` is the loopback address for the computer opening the link, not a public website IP. The link works only on that computer while both servers are running. Anyone who clones the repository can run the app this way, but they cannot use the link before starting it. To make it available by clicking a link without running the servers locally, deploy the frontend and API to a hosting provider and replace this with the deployed public URL.
