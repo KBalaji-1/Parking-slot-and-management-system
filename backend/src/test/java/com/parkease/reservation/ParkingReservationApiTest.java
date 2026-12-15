@@ -37,6 +37,7 @@ class ParkingReservationApiTest {
                 lot.id(), "Alex", "abc-123", startsAt, endsAt);
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setOrigin("http://127.0.0.1:5173");
         ResponseEntity<ReservationResponse> created = restTemplate.postForEntity(
                 "/api/reservations", new HttpEntity<>(request, headers), ReservationResponse.class);
 

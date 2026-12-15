@@ -16,11 +16,13 @@ ParkEase is a full-stack parking discovery and reservation starter project. Driv
 
 - Search parking by city or facility name.
 - Set a start and end time and see availability for that time window.
-- See facility address, hourly price, accessible spaces, and EV charging spaces.
+- See facility address, hourly price in Indian rupees (INR), accessible spaces, and EV charging spaces.
 - Reserve a space with a name and vehicle plate.
 - Prevent overbooking by serializing reservations for each facility and checking overlapping active bookings.
 - Cancel a reservation to release its space.
 - Calculate the booking price from the selected duration and hourly rate.
+- Open a facility or confirmed reservation in Google Maps for driving directions.
+- Use a localhost-only mock payment step with a scannable demo QR and simulated success; it does not process payments.
 - Seed sample parking facilities automatically on first startup.
 - Responsive driver-facing website with booking confirmation and error states.
 
@@ -28,9 +30,10 @@ ParkEase is a full-stack parking discovery and reservation starter project. Driv
 
 1. The React website requests available facilities from `GET /api/parking-lots` for the chosen time range.
 2. The Spring Boot API counts active reservations that overlap that range and returns each facility's remaining spaces.
-3. When a driver reserves a space, the API locks the facility record, checks availability again, calculates the price, and saves the reservation. The lock and second availability check prevent simultaneous requests from overbooking a facility.
-4. A cancellation changes the reservation status and makes that capacity available to later searches.
-5. Spring Data JPA stores facilities and reservations in H2 locally. Set datasource environment variables to use PostgreSQL instead.
+3. The driver enters their name and vehicle plate, then continues to the local demo checkout. The QR contains only a ParkEase demo reference; it is not a UPI QR and cannot transfer money.
+4. On localhost, choosing **Simulate payment success** asks the API to lock the facility, check availability again, calculate the INR amount, and save the reservation. The lock and second availability check prevent simultaneous requests from overbooking a facility.
+5. The confirmation links to Google Maps directions for the selected facility. A cancellation changes the reservation status and makes that capacity available to later searches.
+6. Spring Data JPA stores facilities and reservations in H2 locally. Set datasource environment variables to use PostgreSQL instead.
 
 ## Run locally
 
@@ -107,4 +110,4 @@ README.md    Setup, workflow, stack, features, and API notes
 - Add booking history, waitlists, notifications, and operator analytics.
 - Add integration tests, database migrations, and production deployment configuration.
 
-This repository is an initial working foundation, not a production-ready parking or payment platform.
+The payment QR and success action are local-only simulations, not a production payment integration. This repository is an initial working foundation, not a production-ready parking or payment platform.

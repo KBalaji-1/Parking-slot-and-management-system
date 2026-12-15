@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDownUp, ArrowRight, CarFront, Check, Clock3, MapPin, Search, ShieldCheck, Zap } from "lucide-react";
+import { ArrowDownUp, ArrowRight, CarFront, Check, Clock3, ExternalLink, MapPin, Search, ShieldCheck, Zap } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 
 type ParkingLot = {
   id: number;
@@ -23,6 +24,33 @@ type Reservation = {
   status: "ACTIVE" | "CANCELLED";
 };
 
+const isLocalhost = ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
+const inrFormatter = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+function formatInr(amount: number) {
+  return inrFormatter.format(amount);
+}
+
+function estimatePrice(hourlyRate: number, startsAt: string, endsAt: string) {
+  const durationSeconds = (Date.parse(`${endsAt}:00Z`) - Date.parse(`${startsAt}:00Z`)) / 1000;
+  if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) return null;
+  return Math.max(0.01, Math.round(hourlyRate * durationSeconds / 3600 * 100) / 100);
+}
+
+function directionsUrl(lot: ParkingLot) {
+  const query = new URLSearchParams({
+    api: "1",
+    destination: `${lot.address}, ${lot.city}`,
+    travelmode: "driving",
+  });
+  return `https://www.google.com/maps/dir/?${query}`;
+}
+
 function localDateTime(value: Date) {
   return new Date(value.getTime() - value.getTimezoneOffset() * 60_000)
     .toISOString()
@@ -38,6 +66,10 @@ function App() {
   const [customerName, setCustomerName] = useState("");
   const [vehiclePlate, setVehiclePlate] = useState("");
   const [reservation, setReservation] = useState<Reservation | null>(null);
+  const [reservedLot, setReservedLot] = useState<ParkingLot | null>(null);
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [paymentReference, setPaymentReference] = useState("");
+  const [paymentSubmitting, setPaymentSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -68,11 +100,28 @@ function App() {
     return lots.filter((lot) => `${lot.name} ${lot.city} ${lot.address}`.toLowerCase().includes(term));
   }, [city, lots]);
 
-  async function submitReservation(event: React.FormEvent<HTMLFormElement>) {
+  function submitReservation(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedLot) return;
+    if (!isLocalhost) {
+      setError("The simulated payment is only available on localhost.");
+      return;
+    }
+    if (estimatePrice(selectedLot.hourlyRate, startsAt, endsAt) === null) {
+      setError("Choose an end time later than the arrival time.");
+      return;
+    }
     setError("");
     setReservation(null);
+    setReservedLot(null);
+    setPaymentReference(globalThis.crypto.randomUUID());
+    setPaymentOpen(true);
+  }
+
+  async function confirmDemoPayment() {
+    if (!selectedLot || !isLocalhost || paymentSubmitting) return;
+    setError("");
+    setPaymentSubmitting(true);
     try {
       const response = await fetch("/api/reservations", {
         method: "POST",
@@ -90,7 +139,9 @@ function App() {
         throw new Error(body?.message ?? "Reservation could not be completed. Please try again.");
       }
       setReservation(await response.json() as Reservation);
+      setReservedLot(selectedLot);
       setSelectedLot(null);
+      setPaymentOpen(false);
       setCustomerName("");
       setVehiclePlate("");
       const query = new URLSearchParams({ startsAt, endsAt });
@@ -98,6 +149,8 @@ function App() {
       if (refreshed.ok) setLots(await refreshed.json() as ParkingLot[]);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Something went wrong. Please try again.");
+    } finally {
+      setPaymentSubmitting(false);
     }
   }
 
@@ -180,8 +233,13 @@ function App() {
           <div className={`notice reservation-notice ${reservation.status === "CANCELLED" ? "cancelled" : ""}`} role="status">
             <Check size={20} />
             <div><b>{reservation.status === "CANCELLED" ? "Reservation cancelled" : "You're all set!"}</b>
-              <span>{reservation.status === "CANCELLED" ? "Your space is available again." : `${reservation.parkingLotName} · ${reservation.vehiclePlate} · $${reservation.totalAmount.toFixed(2)}`}</span>
+              <span>{reservation.status === "CANCELLED" ? "Your space is available again." : `${reservation.parkingLotName} · ${reservation.vehiclePlate} · ${formatInr(reservation.totalAmount)}`}</span>
             </div>
+            {reservation.status === "ACTIVE" && reservedLot && (
+              <a className="maps-button" href={directionsUrl(reservedLot)} target="_blank" rel="noreferrer">
+                Directions <ExternalLink size={14} />
+              </a>
+            )}
             {reservation.status === "ACTIVE" && <button className="text-button" onClick={cancelReservation}>Cancel booking</button>}
           </div>
         )}
@@ -200,13 +258,15 @@ function App() {
                 <div className={`lot-visual lot-visual-${index % 3}`}>
                   <span className="lot-visual-label">{lot.city.toUpperCase()}</span>
                   <span className="lot-initial">{lot.name.slice(0, 1)}</span>
-                  <span className="price-pill">${lot.hourlyRate.toFixed(2)}<small> / hr</small></span>
+                  <span className="price-pill">{formatInr(lot.hourlyRate)}<small> / hr</small></span>
                 </div>
                 <div className="lot-info">
                   <div className="lot-title-row"><h3>{lot.name}</h3><span className={`availability ${lot.availableSpaces === 0 ? "full" : ""}`}>
                     {lot.availableSpaces === 0 ? "Full" : `${lot.availableSpaces} spots`}
                   </span></div>
-                  <p className="lot-address"><MapPin size={14} />{lot.address}, {lot.city}</p>
+                  <a className="lot-address" href={directionsUrl(lot)} target="_blank" rel="noreferrer">
+                    <MapPin size={14} />{lot.address}, {lot.city}<span className="map-label">View map</span>
+                  </a>
                   <div className="amenities">
                     <span><CarFront size={14} /> {lot.totalSpaces} spaces</span>
                     <span><Zap size={14} /> {lot.evChargingSpaces} EV</span>
@@ -215,6 +275,7 @@ function App() {
                   <button className="reserve-button" disabled={lot.availableSpaces === 0} onClick={() => {
                     setSelectedLot(lot);
                     setReservation(null);
+                    setReservedLot(null);
                     setError("");
                   }}>
                     {lot.availableSpaces === 0 ? "No spaces available" : "Reserve a space"} <ArrowRight size={16} />
@@ -230,16 +291,53 @@ function App() {
           <section className="booking-panel" aria-labelledby="booking-title">
             <div className="booking-heading">
               <div><div className="eyebrow section-eyebrow">ONE LAST STEP</div><h2 id="booking-title">Reserve your spot</h2>
-                <p>{selectedLot.name} · ${selectedLot.hourlyRate.toFixed(2)} per hour</p>
+                <p>{selectedLot.name} · {formatInr(selectedLot.hourlyRate)} per hour</p>
               </div>
               <button className="close-button" aria-label="Close reservation form" onClick={() => setSelectedLot(null)}>×</button>
             </div>
             <form className="booking-form" onSubmit={submitReservation}>
               <label>Your name<input required maxLength={100} value={customerName} onChange={(event) => setCustomerName(event.target.value)} placeholder="e.g. Alex Morgan" /></label>
               <label>Vehicle plate<input required maxLength={20} value={vehiclePlate} onChange={(event) => setVehiclePlate(event.target.value)} placeholder="e.g. ABC-123" /></label>
-              <button className="search-button" type="submit">Confirm reservation <ArrowRight size={16} /></button>
+              <button className="search-button" type="submit">Continue to payment <ArrowRight size={16} /></button>
             </form>
           </section>
+        )}
+
+        {paymentOpen && selectedLot && (
+          <div className="payment-overlay">
+            <section className="payment-modal" role="dialog" aria-modal="true" aria-labelledby="payment-title">
+              <div className="payment-heading">
+                <div>
+                  <div className="eyebrow section-eyebrow">LOCAL DEMO CHECKOUT</div>
+                  <h2 id="payment-title">Scan to continue</h2>
+                  <p>{selectedLot.name}</p>
+                </div>
+                <button className="close-button" aria-label="Close payment" onClick={() => setPaymentOpen(false)}>×</button>
+              </div>
+              <div className="payment-content">
+                <div className="qr-card">
+                  <QRCodeSVG
+                    value={`PARKEASE-LOCAL-DEMO|INR|${estimatePrice(selectedLot.hourlyRate, startsAt, endsAt)?.toFixed(2) ?? "0.00"}|${paymentReference}`}
+                    size={200}
+                    level="M"
+                    title="ParkEase local demo payment QR code"
+                  />
+                </div>
+                <div className="payment-details">
+                  <span className="payment-label">AMOUNT DUE</span>
+                  <strong>{formatInr(estimatePrice(selectedLot.hourlyRate, startsAt, endsAt) ?? 0)}</strong>
+                  <span className="payment-caption">Vehicle: {vehiclePlate.trim().toUpperCase()}</span>
+                  <span className="payment-caption">Reference: {paymentReference.slice(0, 8).toUpperCase()}</span>
+                  <p className="demo-payment-note">Demo only: this QR is not a UPI/payment request and cannot transfer money. Payment success is simulated on localhost.</p>
+                  {error && <p className="payment-error" role="alert">{error}</p>}
+                  <button className="search-button payment-confirm" onClick={confirmDemoPayment} disabled={paymentSubmitting || !isLocalhost}>
+                    {paymentSubmitting ? "Confirming..." : "Simulate payment success"} <Check size={16} />
+                  </button>
+                  <button className="text-button payment-cancel" onClick={() => setPaymentOpen(false)}>Cancel</button>
+                </div>
+              </div>
+            </section>
+          </div>
         )}
 
         <section id="how-it-works" className="how-section">

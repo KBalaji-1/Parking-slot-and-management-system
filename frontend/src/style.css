@@ -91,6 +91,8 @@ h2 { margin-bottom: 5px; font: 750 25px Manrope, sans-serif; letter-spacing: -.8
 .availability.full { color: #9c5751; background: #f7ebea; }
 .lot-address { display: flex; align-items: center; gap: 5px; margin-bottom: 14px; color: #89938d; font-size: 10px; }
 .lot-address svg { color: #819087; }
+.lot-address:hover .map-label { text-decoration: underline; }
+.map-label { flex-shrink: 0; margin-left: auto; color: var(--green); font-size: 9px; font-weight: 700; }
 .amenities { display: flex; justify-content: space-between; gap: 5px; margin-bottom: 14px; padding: 10px 0; border-top: 1px solid #f0f2ef; border-bottom: 1px solid #f0f2ef; }
 .amenities span { display: flex; align-items: center; gap: 4px; color: #77837b; font-size: 8px; white-space: nowrap; }
 .amenities svg { color: var(--green); }
@@ -106,6 +108,24 @@ h2 { margin-bottom: 5px; font: 750 25px Manrope, sans-serif; letter-spacing: -.8
 .booking-form label { display: grid; gap: 7px; color: #627068; font-size: 10px; font-weight: 600; }
 .booking-form input { width: 100%; height: 40px; padding: 0 11px; border: 1px solid #dfe6df; border-radius: 6px; outline-color: #77aa88; background: white; font-size: 11px; }
 .booking-form .search-button { min-width: 180px; }
+.payment-overlay { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; overflow-y: auto; padding: 20px; background: #14251dc9; }
+.payment-modal { width: min(100%, 620px); padding: 25px; border: 1px solid #e8eee8; border-radius: 16px; background: #fbfcfa; box-shadow: 0 24px 80px #06120b66; }
+.payment-heading { display: flex; justify-content: space-between; margin-bottom: 20px; }
+.payment-heading p { margin-bottom: 0; color: #7d8981; font-size: 11px; }
+.payment-content { display: grid; grid-template-columns: 220px 1fr; gap: 25px; align-items: center; }
+.qr-card { width: 220px; height: 220px; display: grid; place-items: center; border: 1px solid #e4eae3; border-radius: 12px; background: white; }
+.qr-card svg { display: block; max-width: 100%; height: auto; }
+.payment-details { display: grid; justify-items: start; gap: 8px; }
+.payment-label { color: #89938e; font-size: 9px; font-weight: 700; letter-spacing: 1px; }
+.payment-details strong { color: var(--dark-green); font: 800 29px Manrope, sans-serif; }
+.payment-caption { color: #66746b; font-size: 10px; }
+.demo-payment-note { margin: 7px 0 4px; padding: 10px; border-radius: 7px; color: #775f25; background: #f7f1df; font-size: 10px; line-height: 1.55; }
+.payment-error { margin: 0; color: #a34038; font-size: 10px; }
+.payment-confirm { width: 100%; }
+.payment-confirm:disabled { opacity: .7; cursor: wait; }
+.payment-cancel { justify-self: center; }
+.maps-button { display: flex; align-items: center; gap: 5px; color: #237b55; font-size: 10px; font-weight: 700; white-space: nowrap; }
+.maps-button:hover { text-decoration: underline; }
 .notice { margin: 20px 7.3% 0; padding: 14px 17px; display: flex; align-items: center; gap: 11px; border-radius: 9px; font-size: 12px; }
 .reservation-notice { color: #25724e; background: #e8f4ea; }
 .reservation-notice.cancelled { color: #6f7a72; background: #f0f2ef; }
@@ -156,6 +176,9 @@ footer { min-height: 75px; display: flex; align-items: center; justify-content: 
   .lot-visual { height: 145px; }
   .booking-form { grid-template-columns: 1fr; }
   .booking-form .search-button { width: 100%; }
+  .payment-modal { padding: 19px; }
+  .payment-content { grid-template-columns: 1fr; justify-items: center; gap: 18px; }
+  .payment-details { width: 100%; }
   .how-section { grid-template-columns: 1fr; gap: 23px; padding: 28px 8%; }
   footer { gap: 10px; padding: 18px 5%; font-size: 8px; }
   .footer-brand { font-size: 13px; }
