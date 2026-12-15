@@ -21,7 +21,7 @@ ParkEase is a full-stack parking discovery and reservation starter project. Driv
 - Prevent overbooking by serializing reservations for each facility and checking overlapping active bookings.
 - Cancel a reservation to release its space.
 - Calculate the booking price from the selected duration and hourly rate.
-- Open a facility or confirmed reservation in Google Maps for driving directions.
+- Open Google Maps driving directions from the sample origin Union Square, San Francisco, to the selected or booked parking facility.
 - Use a localhost-only mock payment step with a scannable demo QR and simulated success; it does not process payments.
 - View ongoing, completed, and cancelled bookings by searching with the vehicle plate.
 - Seed sample parking facilities automatically on first startup.
@@ -33,7 +33,7 @@ ParkEase is a full-stack parking discovery and reservation starter project. Driv
 2. The Spring Boot API counts active reservations that overlap that range and returns each facility's remaining spaces.
 3. The driver enters their name and vehicle plate, then continues to the local demo checkout. The QR contains only a ParkEase demo reference; it is not a UPI QR and cannot transfer money.
 4. On localhost, choosing **Simulate payment success** asks the API to lock the facility, check availability again, calculate the INR amount, and save the reservation. The lock and second availability check prevent simultaneous requests from overbooking a facility.
-5. After payment simulation succeeds, a completion dialog shows the reservation and directions. The **My bookings** view looks up reservations by vehicle plate and separates ongoing, completed, and cancelled bookings. A reservation is considered completed after its end time.
+5. After payment simulation succeeds, a completion dialog shows the reservation and directions from Union Square, San Francisco, to the parking facility. The **My bookings** view looks up reservations by vehicle plate and separates ongoing, completed, and cancelled bookings. A reservation is considered completed after its end time.
 6. A cancellation changes the reservation status and makes that capacity available to later searches.
 7. Spring Data JPA stores facilities and reservations in H2 locally. Set datasource environment variables to use PostgreSQL instead.
 
