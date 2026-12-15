@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: parkease-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /
+    envVars:
+      - key: SPRING_H2_CONSOLE_ENABLED
+        value: "false"
+      - key: DB_HOST
+        fromDatabase:
+          name: parkease-db
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: parkease-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: parkease-db
+          property: database
+      - key: DB_USER
+        fromDatabase:
+          name: parkease-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: parkease-db
+          property: password
+
+databases:
+  - name: parkease-db
+    databaseName: parkease
+    user: parkease
+    plan: free

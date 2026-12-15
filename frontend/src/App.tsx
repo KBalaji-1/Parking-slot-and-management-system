@@ -28,7 +28,6 @@ type Reservation = {
 
 type BookingTab = "ACTIVE" | "COMPLETED" | "CANCELLED";
 
-const isLocalhost = ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
 const sampleDirectionsOrigin = "Union Square, San Francisco";
 const inrFormatter = new Intl.NumberFormat("en-IN", {
   style: "currency",
@@ -125,10 +124,6 @@ function App() {
   function submitReservation(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedLot) return;
-    if (!isLocalhost) {
-      setError("The simulated payment is only available on localhost.");
-      return;
-    }
     if (estimatePrice(selectedLot.hourlyRate, startsAt, endsAt) === null) {
       setError("Choose an end time later than the arrival time.");
       return;
@@ -141,7 +136,7 @@ function App() {
   }
 
   async function confirmDemoPayment() {
-    if (!selectedLot || !isLocalhost || paymentSubmitting) return;
+    if (!selectedLot || paymentSubmitting) return;
     setError("");
     setPaymentSubmitting(true);
     try {
@@ -470,7 +465,7 @@ function App() {
             <section className="payment-modal" role="dialog" aria-modal="true" aria-labelledby="payment-title">
               <div className="payment-heading">
                 <div>
-                  <div className="eyebrow section-eyebrow">LOCAL DEMO CHECKOUT</div>
+                  <div className="eyebrow section-eyebrow">DEMO CHECKOUT</div>
                   <h2 id="payment-title">Scan to continue</h2>
                   <p>{selectedLot.name}</p>
                 </div>
@@ -479,10 +474,10 @@ function App() {
               <div className="payment-content">
                 <div className="qr-card">
                   <QRCodeSVG
-                    value={`PARKEASE-LOCAL-DEMO|INR|${estimatePrice(selectedLot.hourlyRate, startsAt, endsAt)?.toFixed(2) ?? "0.00"}|${paymentReference}`}
+                    value={`PARKEASE-DEMO|INR|${estimatePrice(selectedLot.hourlyRate, startsAt, endsAt)?.toFixed(2) ?? "0.00"}|${paymentReference}`}
                     size={200}
                     level="M"
-                    title="ParkEase local demo payment QR code"
+                    title="ParkEase demo payment QR code"
                   />
                 </div>
                 <div className="payment-details">
@@ -490,9 +485,9 @@ function App() {
                   <strong>{formatInr(estimatePrice(selectedLot.hourlyRate, startsAt, endsAt) ?? 0)}</strong>
                   <span className="payment-caption">Vehicle: {vehiclePlate.trim().toUpperCase()}</span>
                   <span className="payment-caption">Reference: {paymentReference.slice(0, 8).toUpperCase()}</span>
-                  <p className="demo-payment-note">Demo only: this QR is not a UPI/payment request and cannot transfer money. Payment success is simulated on localhost.</p>
+                  <p className="demo-payment-note">Demo only: this QR is not a UPI/payment request and cannot transfer money. Success is simulated. Do not enter real personal or vehicle details in the public demo.</p>
                   {error && <p className="payment-error" role="alert">{error}</p>}
-                  <button className="search-button payment-confirm" onClick={confirmDemoPayment} disabled={paymentSubmitting || !isLocalhost}>
+                  <button className="search-button payment-confirm" onClick={confirmDemoPayment} disabled={paymentSubmitting}>
                     {paymentSubmitting ? "Confirming..." : "Simulate payment success"} <Check size={16} />
                   </button>
                   <button className="text-button payment-cancel" onClick={() => setPaymentOpen(false)}>Cancel</button>

@@ -22,7 +22,7 @@ ParkEase is a full-stack parking discovery and reservation starter project. Driv
 - Cancel a reservation to release its space.
 - Calculate the booking price from the selected duration and hourly rate.
 - Open Google Maps driving directions from the sample origin Union Square, San Francisco, to the selected or booked parking facility.
-- Use a localhost-only mock payment step with a scannable demo QR and simulated success; it does not process payments.
+- Use a mock payment step with a scannable demo QR and simulated success; it does not process payments.
 - View ongoing, completed, and cancelled bookings by searching with the vehicle plate.
 - Seed sample parking facilities automatically on first startup.
 - Responsive driver-facing website with booking confirmation and error states.
@@ -31,8 +31,8 @@ ParkEase is a full-stack parking discovery and reservation starter project. Driv
 
 1. The React website requests available facilities from `GET /api/parking-lots` for the chosen time range.
 2. The Spring Boot API counts active reservations that overlap that range and returns each facility's remaining spaces.
-3. The driver enters their name and vehicle plate, then continues to the local demo checkout. The QR contains only a ParkEase demo reference; it is not a UPI QR and cannot transfer money.
-4. On localhost, choosing **Simulate payment success** asks the API to lock the facility, check availability again, calculate the INR amount, and save the reservation. The lock and second availability check prevent simultaneous requests from overbooking a facility.
+3. The driver enters their name and vehicle plate, then continues to the demo checkout. The QR contains only a ParkEase demo reference; it is not a UPI QR and cannot transfer money.
+4. Choosing **Simulate payment success** asks the API to lock the facility, check availability again, calculate the INR amount, and save the reservation. The lock and second availability check prevent simultaneous requests from overbooking a facility.
 5. After payment simulation succeeds, a completion dialog shows the reservation and directions from Union Square, San Francisco, to the parking facility. The **My bookings** view looks up reservations by vehicle plate and separates ongoing, completed, and cancelled bookings. A reservation is considered completed after its end time.
 6. A cancellation changes the reservation status and makes that capacity available to later searches.
 7. Spring Data JPA stores facilities and reservations in H2 locally. Set datasource environment variables to use PostgreSQL instead.
@@ -74,6 +74,17 @@ $env:SPRING_DATASOURCE_PASSWORD = "your-local-password"
 
 Then start the API as above. The PostgreSQL driver is included in the backend dependencies. Do not commit real credentials; use environment variables or a secrets manager.
 
+## Deploy a public demo with Render
+
+The root `Dockerfile` builds the React frontend and Spring Boot API into one service, and `render.yaml` defines that service plus a PostgreSQL database. To publish it:
+
+1. Push this repository to GitHub.
+2. In Render, choose **New → Blueprint**, connect this repository, and apply the `render.yaml` configuration.
+3. Wait for the build and deploy to finish, then open the public `onrender.com` URL shown for the `parkease-demo` service.
+4. Copy the public URL from Render and share it directly or add it to this README. Do not share the localhost link.
+
+The Blueprint uses Render's free web-service and PostgreSQL plans. Free web services can sleep when idle, and free PostgreSQL databases expire after 30 days ([Render free plan limits](https://render.com/docs/free)); review the current limits and pricing before deploying, and select paid plans if you need persistent data or an always-on service. This is a public demo with no user authentication: reservations are stored in its database and can be looked up by vehicle plate. Use fake names and vehicle plates only. The checkout is simulated and never processes payments; do not use this as a production parking or payment service.
+
 ## API overview
 
 | Method | Endpoint | Purpose |
@@ -113,10 +124,10 @@ README.md    Setup, workflow, stack, features, and API notes
 - Add booking history, waitlists, notifications, and operator analytics.
 - Add integration tests, database migrations, and production deployment configuration.
 
-The payment QR and success action are local-only simulations, not a production payment integration. Booking lookup uses a vehicle plate rather than account authentication; add secure user accounts before production. This repository is an initial working foundation, not a production-ready parking or payment platform.
+The payment QR and success action are demo-only simulations, not a real payment integration. Booking lookup uses a vehicle plate rather than account authentication; add secure user accounts before production. This repository is an initial working foundation, not a production-ready parking or payment platform.
 
 ## Open the local website
 
-After cloning the repository, install the frontend dependencies and start both the API and frontend using the commands under **Run locally**. Then click [Open ParkEase](http://127.0.0.1:5173/).
+After cloning the repository, install the frontend dependencies and start both the API and frontend using the commands under **Run locally**. Then click [Open ParkEase locally](http://127.0.0.1:5173/).
 
-`127.0.0.1` is the loopback address for the computer opening the link, not a public website IP. The link works only on that computer while both servers are running. Anyone who clones the repository can run the app this way, but they cannot use the link before starting it. To make it available by clicking a link without running the servers locally, deploy the frontend and API to a hosting provider and replace this with the deployed public URL.
+`127.0.0.1` is the loopback address for the computer opening the link, not a public website IP. It works only on that computer while both local servers are running. Visitors can use the deployed `onrender.com` link after you deploy the public demo with Render.
