@@ -140,19 +140,18 @@ function App() {
   ) {
     event.preventDefault();
     setDirectionsError("");
-    if (!navigator.geolocation) {
-      setDirectionsError("Your browser doesn't support location access, so directions from your current location aren't available.");
-      return;
-    }
-
     const mapWindow = window.open("about:blank", "_blank");
     if (!mapWindow) {
       setDirectionsError("Allow pop-ups for this site to open Google Maps directions.");
       return;
     }
     mapWindow.opener = null;
-    mapWindow.document.title = "Getting your location";
-    mapWindow.document.body.textContent = "Getting your current location...";
+    mapWindow.location.replace(directionsUrl(lot));
+
+    if (!navigator.geolocation) {
+      setDirectionsError("Your browser doesn't support location access, so directions are showing the parking destination only.");
+      return;
+    }
 
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
@@ -162,7 +161,6 @@ function App() {
         );
       },
       (cause) => {
-        mapWindow.close();
         setDirectionsError(geolocationErrorMessage(cause));
       },
       { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
