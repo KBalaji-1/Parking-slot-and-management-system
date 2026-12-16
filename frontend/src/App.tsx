@@ -14,6 +14,31 @@ type ParkingLot = {
   evChargingSpaces: number;
 };
 
+type MapParkingLocation = {
+  id: string;
+  name: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  capacity?: string;
+  operator?: string;
+};
+
+type GeocodedPlace = {
+  lat: string;
+  lon: string;
+  display_name: string;
+};
+
+type OpenStreetMapElement = {
+  type: string;
+  id: number;
+  lat?: number;
+  lon?: number;
+  center?: { lat: number; lon: number };
+  tags?: Record<string, string>;
+};
+
 type Reservation = {
   reservationId: number;
   parkingLotName: string;
@@ -81,6 +106,10 @@ function localDateTime(value: Date) {
 function App() {
   const [lots, setLots] = useState<ParkingLot[]>([]);
   const [city, setCity] = useState("");
+  const [mapParking, setMapParking] = useState<MapParkingLocation[]>([]);
+  const [mapSearchError, setMapSearchError] = useState("");
+  const [mapSearchLoading, setMapSearchLoading] = useState(false);
+  const [searchedPlace, setSearchedPlace] = useState("");
   const [startsAt, setStartsAt] = useState(() => localDateTime(new Date(Math.ceil(Date.now() / 60_000) * 60_000)));
   const [endsAt, setEndsAt] = useState(() => localDateTime(new Date(Math.ceil(Date.now() / 60_000) * 60_000 + 2 * 60 * 60 * 1000)));
   const [selectedLot, setSelectedLot] = useState<ParkingLot | null>(null);
@@ -133,6 +162,81 @@ function App() {
     () => myBookings.filter((booking) => booking.status === bookingTab),
     [bookingTab, myBookings],
   );
+
+  async function searchMapParking(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const place = city.trim();
+    if (!place) {
+      setMapSearchError("Enter an area, city, or place name to search.");
+      return;
+    }
+
+    setMapSearchLoading(true);
+    setMapSearchError("");
+    setMapParking([]);
+    setSearchedPlace(place);
+    try {
+      const geocodeQuery = new URLSearchParams({
+        q: place,
+        format: "jsonv2",
+        limit: "1",
+      });
+      const geocodeResponse = await fetch(
+        `https://nominatim.openstreetmap.org/search?${geocodeQuery}`,
+        { headers: { Accept: "application/json" } },
+      );
+      if (!geocodeResponse.ok) throw new Error("Place search is temporarily unavailable. Please try again.");
+      const places = await geocodeResponse.json() as GeocodedPlace[];
+      const matchedPlace = places[0];
+      if (!matchedPlace) {
+        setMapParking([]);
+        setMapSearchError(`Couldn't find "${place}". Try a nearby area or city name.`);
+        return;
+      }
+
+      const latitude = Number(matchedPlace.lat);
+      const longitude = Number(matchedPlace.lon);
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude)
+          || latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+        throw new Error("The place search returned invalid coordinates. Try a different search.");
+      }
+      const overpassQuery = `[out:json][timeout:20];(nwr["amenity"="parking"](around:5000,${latitude},${longitude}););out center tags 60;`;
+      const parkingResponse = await fetch("https://overpass-api.de/api/interpreter", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+        body: new URLSearchParams({ data: overpassQuery }),
+      });
+      if (!parkingResponse.ok) throw new Error("Parking map search is temporarily unavailable. Please try again.");
+      const parkingData = await parkingResponse.json() as { elements?: OpenStreetMapElement[] };
+      const results = (parkingData.elements ?? []).flatMap((element): MapParkingLocation[] => {
+        const point = element.center ?? (
+          element.lat !== undefined && element.lon !== undefined
+            ? { lat: element.lat, lon: element.lon }
+            : null
+        );
+        if (!point) return [];
+        const tags = element.tags ?? {};
+        return [{
+          id: `${element.type}-${element.id}`,
+          name: tags.name ?? tags.operator ?? "Parking facility",
+          address: [tags["addr:street"], tags["addr:housenumber"], tags["addr:city"]]
+            .filter(Boolean)
+            .join(" ") || matchedPlace.display_name,
+          latitude: point.lat,
+          longitude: point.lon,
+          capacity: tags.capacity,
+          operator: tags.operator,
+        }];
+      });
+      setMapParking(results);
+    } catch (cause) {
+      setMapSearchError(cause instanceof Error
+        ? cause.message
+        : "Parking map search failed. Please try again.");
+    } finally {
+      setMapSearchLoading(false);
+    }
+  }
 
   function openDirections(
     lot: Pick<ParkingLot, "address" | "city">,
@@ -305,11 +409,11 @@ function App() {
           <div className="hero-badge"><ShieldCheck size={18} /><span><b>Book with confidence</b><small>Your spot is waiting for you</small></span></div>
         </section>
 
-        <section className="search-panel" aria-label="Search parking">
+        <form className="search-panel" aria-label="Search parking" onSubmit={(event) => void searchMapParking(event)}>
           <label className="search-field location-field">
             <span className="field-icon"><MapPin size={18} /></span>
             <span className="field-content"><span className="field-label">WHERE</span>
-              <input value={city} onChange={(event) => setCity(event.target.value)} placeholder="City, address, or venue" />
+              <input value={city} onChange={(event) => setCity(event.target.value)} placeholder="Area, city, or place name" />
             </span>
           </label>
           <label className="search-field">
@@ -324,10 +428,13 @@ function App() {
               <input type="datetime-local" value={endsAt} onChange={(event) => setEndsAt(event.target.value)} />
             </span>
           </label>
-          <a className="search-button" href="#parking"><Search size={17} /> Find a spot</a>
-        </section>
+          <button className="search-button" type="submit" disabled={mapSearchLoading}>
+            <Search size={17} /> {mapSearchLoading ? "Searching..." : "Find a spot"}
+          </button>
+        </form>
 
         {error && <div className="notice error-notice" role="alert">{error}</div>}
+        {mapSearchError && <div className="notice error-notice" role="alert">{mapSearchError}</div>}
         {directionsError && <div className="notice error-notice" role="alert">{directionsError}</div>}
         {reservation && (
           <div className={`notice reservation-notice ${reservation.status === "CANCELLED" ? "cancelled" : ""}`} role="status">
@@ -456,11 +563,45 @@ function App() {
 
         <section id="parking" className="results-section">
           <div className="section-heading">
-            <div><div className="eyebrow section-eyebrow">YOUR NEXT STOP</div><h2>Parking near you</h2>
+            <div><div className="eyebrow section-eyebrow">YOUR NEXT STOP</div><h2>Parking near {searchedPlace || "you"}</h2>
               <p>{loading ? "Finding available spaces..." : `${visibleLots.length} spots to make your day easier`}</p>
             </div>
             <span className="live-tag"><span /> LIVE AVAILABILITY</span>
           </div>
+
+          {mapParking.length > 0 && (
+            <div className="map-results">
+              <div className="map-results-heading">
+                <h3>More parking locations nearby</h3>
+                <span>OpenStreetMap listings · within 5 km · live availability not provided</span>
+              </div>
+              <div className="map-parking-list">
+                {mapParking.map((location) => (
+                  <article className="map-parking-item" key={location.id}>
+                    <div className="map-parking-icon"><MapPin size={17} /></div>
+                    <div className="map-parking-details">
+                      <strong>{location.name}</strong>
+                      <span>{location.address}</span>
+                      {location.operator && location.operator !== location.name && (
+                        <small>Operator: {location.operator}</small>
+                      )}
+                    </div>
+                    <div className="map-parking-status">
+                      {location.capacity && <small>Listed capacity: {location.capacity}</small>}
+                      <span>Live slots unavailable</span>
+                    </div>
+                    <a
+                      className="map-label"
+                      href={`https://www.openstreetmap.org/?mlat=${location.latitude}&mlon=${location.longitude}#map=18/${location.latitude}/${location.longitude}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >View map <ExternalLink size={13} /></a>
+                  </article>
+                ))}
+              </div>
+              <p className="map-attribution">Map data © OpenStreetMap contributors. Public map listings are not bookable through ParkEase.</p>
+            </div>
+          )}
 
           <div className="lot-grid">
             {visibleLots.map((lot, index) => (
@@ -495,7 +636,13 @@ function App() {
               </article>
             ))}
           </div>
-          {!loading && visibleLots.length === 0 && <div className="empty-state"><MapPin size={24} /><b>No parking found</b><span>Try another city or search term.</span></div>}
+          {!loading && visibleLots.length === 0 && mapParking.length === 0 && (
+            <div className="empty-state">
+              <MapPin size={24} />
+              <b>{searchedPlace ? "No parking listings found nearby" : "No ParkEase parking found"}</b>
+              <span>{searchedPlace ? "Try a nearby area or place name." : "Search a city or place to find mapped parking locations."}</span>
+            </div>
+          )}
         </section>
 
         {selectedLot && (

@@ -94,6 +94,20 @@ h2 { margin-bottom: 5px; font: 750 25px Manrope, sans-serif; letter-spacing: -.8
 .lot-address svg { color: #819087; }
 .lot-address:hover .map-label { text-decoration: underline; }
 .map-label { flex-shrink: 0; margin-left: auto; color: var(--green); font-size: 9px; font-weight: 700; }
+.map-results { margin-bottom: 22px; padding: 17px; border: 1px solid #e8ede8; border-radius: 11px; background: #f7faf6; }
+.map-results-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.map-results-heading h3 { margin: 0; color: #2b3a31; font: 700 13px Manrope, sans-serif; }
+.map-results-heading span, .map-attribution { color: #78827d; font-size: 9px; }
+.map-parking-list { display: grid; }
+.map-parking-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid #e8ede8; }
+.map-parking-icon { width: 34px; height: 34px; flex: 0 0 34px; display: grid; place-items: center; border-radius: 9px; color: var(--green); background: #e8f2e9; }
+.map-parking-details { min-width: 0; flex: 1; display: grid; gap: 4px; }
+.map-parking-details strong { color: #2b3a31; font-size: 11px; }
+.map-parking-details span, .map-parking-details small { overflow: hidden; color: #78827d; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.map-parking-status { display: grid; gap: 4px; justify-items: end; color: #78827d; font-size: 9px; text-align: right; }
+.map-parking-status span { color: #8a6254; }
+.map-parking-item .map-label { display: flex; align-items: center; gap: 4px; font-size: 9px; }
+.map-attribution { margin: 10px 0 0; }
 .amenities { display: flex; justify-content: space-between; gap: 5px; margin-bottom: 14px; padding: 10px 0; border-top: 1px solid #f0f2ef; border-bottom: 1px solid #f0f2ef; }
 .amenities span { display: flex; align-items: center; gap: 4px; color: #77837b; font-size: 8px; white-space: nowrap; }
 .amenities svg { color: var(--green); }
@@ -216,6 +230,12 @@ footer { min-height: 75px; display: flex; align-items: center; justify-content: 
   .results-section { padding-top: 42px; }
   .section-heading { align-items: start; }
   .live-tag { font-size: 7px; }
+  .map-results { padding: 12px; }
+  .map-results-heading { align-items: start; flex-direction: column; gap: 5px; }
+  .map-parking-item { align-items: start; gap: 8px; flex-wrap: wrap; }
+  .map-parking-details { min-width: calc(100% - 50px); }
+  .map-parking-status { margin-left: 42px; justify-items: start; text-align: left; }
+  .map-parking-item .map-label { margin-left: auto; }
   .lot-grid { grid-template-columns: 1fr; }
   .lot-visual { height: 145px; }
   .booking-form { grid-template-columns: 1fr; }

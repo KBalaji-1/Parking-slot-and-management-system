@@ -14,7 +14,8 @@ ParkEase is a full-stack parking discovery and reservation starter project. Driv
 
 ## Features in this starter
 
-- Search parking by city or facility name.
+- Search ParkEase parking by city or facility name, and discover OpenStreetMap parking locations worldwide by area, city, or place name.
+- Show live availability only for ParkEase facilities; public map listings do not provide live slot counts and cannot be reserved in ParkEase.
 - Set a start and end time and see availability for that time window.
 - See facility address, hourly price in Indian rupees (INR), accessible spaces, and EV charging spaces.
 - Reserve a space with a name and vehicle plate.
@@ -29,13 +30,15 @@ ParkEase is a full-stack parking discovery and reservation starter project. Driv
 
 ## How it works
 
-1. The React website requests available facilities from `GET /api/parking-lots` for the chosen time range.
+1. The React website requests available facilities from `GET /api/parking-lots` for the chosen time range. Submitting a location search also geocodes the place with OpenStreetMap Nominatim and finds mapped parking facilities within 5 km using the Overpass API.
 2. The Spring Boot API counts active reservations that overlap that range and returns each facility's remaining spaces.
 3. The driver enters their name and vehicle plate, then continues to the demo checkout. The QR contains only a ParkEase demo reference; it is not a UPI QR and cannot transfer money.
 4. Choosing **Simulate payment success** asks the API to lock the facility, check availability again, calculate the INR amount, and save the reservation. The lock and second availability check prevent simultaneous requests from overbooking a facility.
 5. After payment simulation succeeds, a completion dialog shows the reservation and offers directions from the browser's current location. Google Maps opens immediately with the parking destination; if the browser grants location access, the route updates to use the current location. If location is unavailable or denied, destination directions remain open. The **My bookings** view looks up reservations by vehicle plate and separates ongoing, completed, and cancelled bookings. A reservation is considered completed after its end time.
 6. A cancellation changes the reservation status and makes that capacity available to later searches.
 7. Spring Data JPA stores facilities and reservations in H2 locally. The sample dataset includes Bengaluru, Delhi, Mumbai, Chennai, Hyderabad, Kolkata, Jaipur, and Lucknow. Existing sample parking entries are updated to Indian cities on startup. Set datasource environment variables to use PostgreSQL instead.
+
+OpenStreetMap search results are community-mapped locations, not ParkEase inventory. Their live availability and reservation status are unknown; only ParkEase facilities show bookable availability. Search is submitted explicitly (not as-you-type) and public map data is attributed to OpenStreetMap contributors.
 
 ## Run locally
 
